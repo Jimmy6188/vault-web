@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vault Web - 密钥管理</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- 锁定界面 -->
+<div id="lock-screen" class="lock-screen hidden">
+    <div class="lock-box">
+        <h1>🔐 Vault Web</h1>
+        <p class="subtitle">本地密钥管理工具</p>
+
+        <div id="setup-section" class="hidden">
+            <h2>首次使用 — 设置主密码</h2>
+            <input type="password" id="setup-password" placeholder="设置主密码（至少4位）" autofocus>
+            <input type="password" id="setup-password-confirm" placeholder="确认主密码">
+            <button onclick="setupPassword()">创建并进入</button>
+            <p class="hint">⚠️ 主密码无法找回，请牢记！</p>
+        </div>
+
+        <div id="unlock-section" class="hidden">
+            <h2>输入主密码解锁</h2>
+            <input type="password" id="unlock-password" placeholder="主密码" autofocus>
+            <button onclick="unlock()">解锁</button>
+        </div>
+
+        <p id="lock-error" class="error hidden"></p>
+    </div>
+</div>
+
+<!-- 主界面 -->
+<div id="main-app" class="main-app hidden">
+    <!-- 顶栏 -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <h1>🔐 Vault</h1>
+            <input type="text" id="search-input" placeholder="🔍 搜索..." class="search-input">
+        </div>
+        <div class="topbar-right">
+            <select id="category-filter" class="category-filter">
+                <option value="">全部分类</option>
+                <option value="AI">AI</option>
+                <option value="Cloud">Cloud</option>
+                <option value="Dev">Dev</option>
+                <option value="Other">Other</option>
+            </select>
+            <button onclick="showAddForm()" class="btn-primary">➕ 新增</button>
+            <button onclick="showImportModal()" class="btn-secondary">📥 导入</button>
+            <button onclick="exportData()" class="btn-secondary">📤 导出</button>
+            <button onclick="showChangePassword()" class="btn-icon" title="修改密码">🔑</button>
+            <button onclick="lockVault()" class="btn-icon" title="锁定">🔒</button>
+        </div>
+    </header>
+
+    <!-- 内容区 -->
+    <div class="content">
+        <!-- 条目列表 -->
+        <div id="entry-list" class="entry-list"></div>
+
+        <!-- 空状态 -->
+        <div id="empty-state" class="empty-state hidden">
+            <p>📭 还没有任何条目</p>
+            <button onclick="showAddForm()" class="btn-primary">添加第一个</button>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑/新增 弹窗 -->
+<div id="entry-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modal-title">新增条目</h2>
+            <button onclick="closeModal()" class="btn-close">✕</button>
+        </div>
+        <form id="entry-form" onsubmit="saveEntry(event)">
+            <input type="hidden" id="entry-id">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>提供商 *</label>
+                    <input type="text" id="entry-provider" required placeholder="如: Anthropic">
+                </div>
+                <div class="form-group">
+                    <label>分类</label>
+                    <select id="entry-category">
+                        <option value="AI">AI</option>
+                        <option value="Cloud">Cloud</option>
+                        <option value="Dev">Dev</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>官网地址</label>
+                <input type="text" id="entry-website" placeholder="https://...">
+            </div>
+            <div class="form-group">
+                <label>API URL</label>
+                <input type="text" id="entry-api-url" placeholder="https://api...">
+            </div>
+            <div class="form-group">
+                <label>API Key</label>
+                <input type="text" id="entry-api-key" placeholder="sk-...">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>登录账户名</label>
+                    <input type="text" id="entry-username" placeholder="邮箱/用户名">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="entry-password" placeholder="密码">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>备注</label>
+                <textarea id="entry-notes" rows="2" placeholder="备注信息..."></textarea>
+            </div>
+
+            <!-- 自定义字段 -->
+            <div class="form-group">
+                <label>自定义字段</label>
+                <div id="custom-fields"></div>
+                <button type="button" onclick="addCustomField()" class="btn-small">+ 添加字段</button>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn-primary">保存</button>
+                <button type="button" onclick="closeModal()" class="btn-secondary">取消</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 条目详情弹窗 -->
+<div id="detail-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="detail-title">条目详情</h2>
+            <button onclick="closeDetailModal()" class="btn-close">✕</button>
+        </div>
+        <div id="detail-content" class="detail-content"></div>
+        <div class="form-actions">
+            <button onclick="editCurrentEntry()" class="btn-primary">编辑</button>
+            <button onclick="deleteCurrentEntry()" class="btn-danger">删除</button>
+            <button onclick="closeDetailModal()" class="btn-secondary">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- 导入弹窗 -->
+<div id="import-modal" class="modal hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>📥 导入数据</h2>
+            <button onclick="closeImportModal()" class="btn-close">✕</button>
+        </div>
+        <div id="import-body">
+            <!-- 步骤1: 上传文件 -->
+            <div id="import-step1">
+                <div class="upload-area" id="upload-area">
+                    <p>📁 拖拽 Excel/CSV 文件到此处</p>
+                    <p>或 <label for="import-file" class="link">点击选择文件</label></p>
+                    <input type="file" id="import-file" accept=".xlsx,.xls,.csv" hidden onchange="handleFileSelect(event)">
+                </div>
+            </div>
+            <!-- 步骤2: 预览和映射 -->
+            <div id="import-step2" class="hidden">
+                <h3>列映射确认</h3>
+                <p class="hint">发现 <strong id="import-total"></strong> 条数据，请确认字段映射：</p>
+                <div id="import-mapping"></div>
+                <h3>数据预览</h3>
+                <div id="import-preview"></div>
+                <div class="form-actions">
+                    <button onclick="confirmImport()" class="btn-primary">确认导入</button>
+                    <button onclick="resetImport()" class="btn-secondary">重新选择</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 修改密码弹窗 -->
+<div id="password-modal" class="modal hidden">
+    <div class="modal-content" style="max-width: 420px;">
+        <div class="modal-header">
+            <h2>🔑 修改主密码</h2>
+            <button onclick="closePasswordModal()" class="btn-close">✕</button>
+        </div>
+        <div style="padding: 24px;">
+            <div class="form-group">
+                <label>当前密码</label>
+                <input type="password" id="old-password" placeholder="输入当前密码">
+            </div>
+            <div class="form-group">
+                <label>新密码</label>
+                <input type="password" id="new-password" placeholder="至少 4 位">
+            </div>
+            <div class="form-group">
+                <label>确认新密码</label>
+                <input type="password" id="new-password-confirm" placeholder="再次输入新密码">
+            </div>
+            <p class="hint" style="color: var(--text-muted); font-size: 12px; margin-bottom: 16px;">
+                修改密码会重新加密所有数据，可能需要几秒钟。
+            </p>
+            <p id="password-error" class="error hidden" style="color: var(--danger); margin-bottom: 12px;"></p>
+            <div class="form-actions">
+                <button onclick="changePassword()" class="btn-primary">确认修改</button>
+                <button onclick="closePasswordModal()" class="btn-secondary">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast 提示 -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
