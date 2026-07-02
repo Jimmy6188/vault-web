@@ -18,17 +18,52 @@
             <h2>首次使用 — 设置主密码</h2>
             <input type="password" id="setup-password" placeholder="设置主密码（至少4位）" autofocus>
             <input type="password" id="setup-password-confirm" placeholder="确认主密码">
+            <hr style="border-color: var(--border); margin: 20px 0;">
+            <p class="hint" style="margin-bottom: 12px;">🔑 设置安全问题（用于忘记密码时重置）</p>
+            <select id="setup-question" class="setup-select">
+                <option value="">— 选择安全问题 —</option>
+                <option value="phone">你的手机号后4位是？</option>
+                <option value="company">你第一家公司名是？</option>
+                <option value="city">你的出生城市是？</option>
+                <option value="pet">你的宠物名字是？</option>
+                <option value="custom">自定义问题</option>
+            </select>
+            <input type="text" id="setup-custom-question" placeholder="输入自定义问题" class="hidden" style="margin-top:8px;">
+            <input type="text" id="setup-answer" placeholder="答案（加密存储，至少2个字符）" style="margin-top:8px;">
             <button onclick="setupPassword()">创建并进入</button>
-            <p class="hint">⚠️ 主密码无法找回，请牢记！</p>
+            <p class="hint">⚠️ 主密码无法找回，安全问题用于身份验证后重置</p>
         </div>
 
         <div id="unlock-section" class="hidden">
             <h2>输入主密码解锁</h2>
             <input type="password" id="unlock-password" placeholder="主密码" autofocus>
             <button onclick="unlock()">解锁</button>
+            <p id="unlock-error" class="error hidden"></p>
+            <button onclick="showForgotPassword()" class="btn-link">忘记密码？</button>
         </div>
 
-        <p id="lock-error" class="error hidden"></p>
+        <!-- 忘记密码 — 安全验证 -->
+        <div id="forgot-section" class="hidden">
+            <h2>🔑 验证身份</h2>
+            <p class="hint" style="margin: 16px 0;">回答你设置的安全问题，验证通过后可重置密码。</p>
+            <p id="forgot-question-label" style="font-weight:600; margin-bottom:8px;"></p>
+            <input type="text" id="forgot-answer" placeholder="输入答案">
+            <p id="forgot-error" class="error hidden"></p>
+            <button onclick="verifySecurityAnswer()" class="btn-primary" style="width:100%; margin-top:12px;">验证</button>
+            <button onclick="showLockScreen('unlock')" class="btn-link">← 返回解锁</button>
+        </div>
+
+        <!-- 忘记密码 — 确认重置 -->
+        <div id="reset-confirm-section" class="hidden">
+            <h2>⚠️ 确认重置</h2>
+            <p class="hint" style="margin: 16px 0; line-height: 1.8;">
+                身份已验证。<br>
+                重置将<strong>删除所有数据</strong>，然后重新设置密码。<br>
+                如果你有加密备份，重置后可以导入恢复。
+            </p>
+            <button onclick="resetVault()" class="btn-danger" style="width:100%; margin-bottom: 12px;">确认重置并清除所有数据</button>
+            <button onclick="showLockScreen('unlock')" class="btn-link">← 返回解锁</button>
+        </div>
     </div>
 </div>
 

@@ -70,7 +70,12 @@ function showLockScreen(mode) {
     document.getElementById("main-app").classList.add("hidden");
     document.getElementById("setup-section").classList.toggle("hidden", mode !== "setup");
     document.getElementById("unlock-section").classList.toggle("hidden", mode !== "unlock");
+    document.getElementById("forgot-section").classList.add("hidden");
+    document.getElementById("reset-confirm-section").classList.add("hidden");
     document.getElementById("lock-error").classList.add("hidden");
+    document.getElementById("unlock-error").classList.add("hidden");
+    document.getElementById("forgot-error").classList.add("hidden");
+    document.getElementById("forgot-answer").value = "";
 }
 
 function showMainApp() {
@@ -86,15 +91,37 @@ async function setupPassword() {
     if (pw !== pw2) return showLockError("两次输入的密码不一致");
     if (pw.length < 4) return showLockError("密码至少 4 位");
 
-    const res = await api("POST", "/api/setup", { password: pw });
+    // 安全问题
+    const questionEl = document.getElementById("setup-question");
+    const question = questionEl.value;
+    const customQuestion = document.getElementById("setup-custom-question").value.trim();
+    const answer = document.getElementById("setup-answer").value.trim();
+
+    if (!question) return showLockError("请选择安全问题");
+    if (question === "custom" && !customQuestion) return showLockError("请输入自定义问题");
+    if (answer.length < 2) return showLockError("答案至少 2 个字符");
+
+    const questionText = question === "custom" ? customQuestion : questionEl.options[questionEl.selectedIndex].text;
+
+    const res = await api("POST", "/api/setup", {
+        password: pw,
+        security_question: questionText,
+        security_answer: answer,
+    });
     if (!res.ok) return showLockError((await res.json()).error);
     showMainApp();
 }
 
 async function unlock() {
     const pw = document.getElementById("unlock-password").value;
+    document.getElementById("unlock-error").classList.add("hidden");
     const res = await api("POST", "/api/unlock", { password: pw });
-    if (!res.ok) return showLockError((await res.json()).error || "密码错误");
+    if (!res.ok) {
+        showUnlockError("❌ 密码错误，请重试");
+        document.getElementById("unlock-password").value = "";
+        document.getElementById("unlock-password").focus();
+        return;
+    }
     showMainApp();
 }
 
@@ -108,6 +135,67 @@ function showLockError(msg) {
     el.textContent = msg;
     el.classList.remove("hidden");
 }
+
+function showUnlockError(msg) {
+    const el = document.getElementById("unlock-error");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+}
+
+function showForgotPassword() {
+    document.getElementById("unlock-section").classList.add("hidden");
+    document.getElementById("forgot-section").classList.remove("hidden");
+    document.getElementById("unlock-error").classList.add("hidden");
+    // 加载安全问题
+    loadSecurityQuestion();
+}
+
+async function loadSecurityQuestion() {
+    const res = await fetch("/api/security-question");
+    const data = await res.json();
+    if (data.question) {
+        document.getElementById("forgot-question-label").textContent = data.question;
+    } else {
+        document.getElementById("forgot-question-label").textContent = "未设置安全问题，无法重置";
+    }
+}
+
+async function verifySecurityAnswer() {
+    const answer = document.getElementById("forgot-answer").value.trim();
+    if (!answer) return;
+    const res = await fetch("/api/verify-answer", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({answer}),
+    });
+    if (!res.ok) {
+        const data = await res.json();
+        const errEl = document.getElementById("forgot-error");
+        errEl.textContent = "❌ " + (data.error || "答案错误");
+        errEl.classList.remove("hidden");
+        document.getElementById("forgot-answer").value = "";
+        return;
+    }
+    // 验证通过，显示确认重置
+    document.getElementById("forgot-section").classList.add("hidden");
+    document.getElementById("reset-confirm-section").classList.remove("hidden");
+}
+
+async function resetVault() {
+    if (!confirm("确定要重置吗？所有数据将被删除！")) return;
+    const res = await api("POST", "/api/reset");
+    if (!res.ok) return showToast("重置失败", "error");
+    showToast("已重置，请设置新密码", "success");
+    showLockScreen("setup");
+}
+
+// 安全问题选择切换
+document.addEventListener("change", (e) => {
+    if (e.target.id === "setup-question") {
+        const customInput = document.getElementById("setup-custom-question");
+        customInput.classList.toggle("hidden", e.target.value !== "custom");
+    }
+});
 
 // === 条目加载 ===
 async function loadEntries() {

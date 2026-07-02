@@ -1,0 +1,20 @@
+# Database
+vault.db
+vault.db-wal
+vault.db-shm
+*.enc
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

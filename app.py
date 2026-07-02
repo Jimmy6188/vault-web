@@ -109,12 +109,18 @@ def api_status():
 
 @app.route("/api/setup", methods=["POST"])
 def api_setup():
-    """首次使用：设置主密码"""
+    """首次使用：设置主密码和安全问题"""
     data = request.get_json(silent=True) or {}
     password = data.get("password", "")
+    security_question = data.get("security_question", "")
+    security_answer = data.get("security_answer", "")
 
     if len(password) < 4:
         return jsonify({"error": "密码至少 4 位"}), 400
+    if not security_question:
+        return jsonify({"error": "请设置安全问题"}), 400
+    if len(security_answer) < 2:
+        return jsonify({"error": "安全问题答案至少 2 个字符"}), 400
 
     conn = get_db()
     cursor = conn.execute("SELECT value FROM meta WHERE key='password_hash'")
@@ -123,8 +129,14 @@ def api_setup():
         return jsonify({"error": "密码已存在，请使用解锁"}), 400
 
     pw_hash, salt = hash_password(password)
+    # 安全问题答案也用同样方式哈希存储
+    answer_hash, answer_salt = hash_password(security_answer.lower())
+
     conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("password_hash", pw_hash))
     conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("salt", salt.hex()))
+    conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("security_question", security_question))
+    conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("security_answer_hash", answer_hash))
+    conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("security_answer_salt", answer_salt.hex()))
     conn.commit()
     conn.close()
 
@@ -165,6 +177,54 @@ def api_lock():
     """锁定数据库"""
     _session["unlocked"] = False
     _session["encryption_key"] = None
+    return jsonify({"ok": True})
+
+
+@app.route("/api/security-question")
+def api_security_question():
+    """获取安全问题（无需解锁，用于忘记密码流程）"""
+    conn = get_db()
+    row = conn.execute("SELECT value FROM meta WHERE key='security_question'").fetchone()
+    conn.close()
+    if row:
+        return jsonify({"question": row["value"]})
+    return jsonify({"question": None})
+
+
+@app.route("/api/verify-answer", methods=["POST"])
+def api_verify_answer():
+    """验证安全问题答案（无需解锁）"""
+    data = request.get_json(silent=True) or {}
+    answer = data.get("answer", "").strip().lower()
+
+    if not answer:
+        return jsonify({"error": "请输入答案"}), 400
+
+    conn = get_db()
+    hash_row = conn.execute("SELECT value FROM meta WHERE key='security_answer_hash'").fetchone()
+    salt_row = conn.execute("SELECT value FROM meta WHERE key='security_answer_salt'").fetchone()
+    conn.close()
+
+    if not hash_row or not salt_row:
+        return jsonify({"error": "未设置安全问题"}), 400
+
+    salt = bytes.fromhex(salt_row["value"])
+    if not verify_password(answer, hash_row["value"], salt):
+        return jsonify({"error": "答案错误"}), 401
+
+    return jsonify({"ok": True})
+
+
+@app.route("/api/reset", methods=["POST"])
+def api_reset():
+    """重置：删除所有数据和密码（需先通过安全问题验证，前端保证）"""
+    _session["unlocked"] = False
+    _session["encryption_key"] = None
+    conn = get_db()
+    conn.execute("DELETE FROM entries")
+    conn.execute("DELETE FROM meta")
+    conn.commit()
+    conn.close()
     return jsonify({"ok": True})
 
 

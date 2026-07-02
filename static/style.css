@@ -79,7 +79,39 @@ body {
 .lock-box button:hover { background: var(--primary-hover); }
 
 .lock-box .hint { color: var(--text-muted); font-size: 13px; margin-top: 16px; }
-.lock-box .error { color: var(--danger); margin-top: 12px; }
+.lock-box .error {
+    color: var(--danger);
+    margin-top: 12px;
+    padding: 8px 12px;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.lock-box .btn-link {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 16px;
+    text-decoration: underline;
+}
+.lock-box .btn-link:hover { color: var(--text); }
+
+.lock-box .setup-select {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    font-family: inherit;
+    margin-bottom: 8px;
+}
 
 /* === 主界面 === */
 .main-app { min-height: 100vh; }
